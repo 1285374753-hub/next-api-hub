@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Next API Hub - 释放大模型生产力</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        zinc: { 850: '#1f1f22', 900: '#18181b', 950: '#0a0a0c' },
+                        primary: '#8b5cf6', // 品牌紫
+                        secondary: '#ec4899', // 渐变粉
+                    },
+                    animation: {
+                        'blob': 'blob 7s infinite',
+                        'marquee': 'marquee 30s linear infinite',
+                        'marquee-up': 'marqueeUp 35s linear infinite', 
+                        'fade-in-up': 'fadeInUp 0.8s ease-out forwards',
+                        'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        blob: {
+                            '0%': { transform: 'translate(0px, 0px) scale(1)' },
+                            '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
+                            '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
+                            '100%': { transform: 'translate(0px, 0px) scale(1)' },
+                        },
+                        marquee: {
+                            '0%': { transform: 'translateX(0%)' },
+                            '100%': { transform: 'translateX(-50%)' }, 
+                        },
+                        marqueeUp: {
+                            '0%': { transform: 'translateY(0)' },
+                            '100%': { transform: 'translateY(-50%)' }, 
+                        },
+                        fadeInUp: {
+                            '0%': { opacity: '0', transform: 'translateY(24px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.13.3/dist/cdn.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        html { scroll-behavior: smooth; background-color: #000; }
+        
+        .glass-card { 
+            background: rgba(24, 24, 27, 0.6); 
+            backdrop-filter: blur(16px); 
+            -webkit-backdrop-filter: blur(16px); 
+            border: 1px solid rgba(255, 255, 255, 0.06); 
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        }
+        
+        .mask-horizontal-fade {
+            -webkit-mask-image: linear-gradient(to right, transparent, black 15%, black 85%, transparent);
+            mask-image: linear-gradient(to right, transparent, black 15%, black 85%, transparent);
+        }
+        .mask-vertical-fade {
+            -webkit-mask-image: linear-gradient(to bottom, transparent, black 5%, black 95%, transparent);
+            mask-image: linear-gradient(to bottom, transparent, black 5%, black 95%, transparent);
+        }
+
+        .toast-enter { animation: slideInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes slideInUp { 
+            from { transform: translate(-50%, 150px); opacity: 0; } 
+            to { transform: translate(-50%, 0); opacity: 1; } 
+        }
+
+        .fade-enter { animation: fadeIn 0.2s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .chat-bubble-user::after { content: ''; position: absolute; right: -6px; top: 12px; border-width: 6px 0 6px 6px; border-color: transparent transparent transparent #8b5cf6; }
+        .chat-bubble-assistant::after { content: ''; position: absolute; left: -6px; top: 12px; border-width: 6px 6px 6px 0; border-color: transparent #27272a transparent transparent; }
+    </style>
+</head>
+
+<body class="bg-black text-zinc-300 font-sans antialiased flex justify-center selection:bg-primary/30" 
+      x-data="{ currentView: 'landing' }" 
+      @go-app="currentView = 'app'; window.scrollTo(0, 0);"
+      :class="currentView === 'app' ? 'h-[100dvh] overflow-hidden' : ''">
+
+    <div x-show="currentView === 'landing'" class="w-full max-w-[480px] min-h-screen bg-[#0a0a0c] relative shadow-2xl overflow-x-hidden" x-data="landingPageData()" @scroll.window="scrolled = (window.pageYOffset > 20)" x-transition.opacity>
+
+        <header :class="scrolled ? 'bg-[#0a0a0c]/80 backdrop-blur-xl border-b border-white/5' : 'bg-transparent'" class="fixed top-0 w-full max-w-[480px] h-14 flex items-center justify-between px-5 z-50 transition-all duration-500 pt-[env(safe-area-inset-top)]">
+            <div class="flex items-center">
+                <i class="ph-fill ph-hexagon text-primary text-[24px] mr-2"></i>
+                <span class="text-white font-bold text-[17px] tracking-wide">Next API Hub</span>
+            </div>
+            <button @click="triggerAction()" class="bg-white/10 hover:bg-white/20 text-white text-[12px] font-bold px-4 py-1.5 rounded-full backdrop-blur-md transition-colors active:scale-95">
+                登录后台
+            </button>
+        </header>
+
+        <section class="relative pt-32 pb-14 px-6 flex flex-col items-center text-center z-10 min-h-[85vh] justify-center">
+            <div class="absolute top-10 -left-20 w-[350px] h-[350px] bg-primary/20 rounded-full mix-blend-screen filter blur-[80px] animate-blob z-0 pointer-events-none"></div>
+            <div class="absolute top-40 -right-20 w-[300px] h-[300px] bg-secondary/15 rounded-full mix-blend-screen filter blur-[80px] animate-blob animation-delay-2000 z-0 pointer-events-none"></div>
+
+            <div class="relative z-10 animate-fade-in-up w-full">
+                <div class="inline-flex items-center space-x-2 bg-primary/10 border border-primary/20 rounded-full px-3.5 py-1.5 mb-7">
+                    <span class="flex h-2 w-2 relative">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+                    </span>
+                    <span class="text-[11px] font-bold text-primary tracking-wide">全场大模型底座 · 官方价 9 折</span>
+                </div>
+                
+                <h1 class="text-[40px] font-black text-white leading-[1.2] mb-6 tracking-tight">
+                    一键接入<br>
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary via-purple-400 to-secondary">顶尖 AI 大模型</span>
+                </h1>
+                
+                <p class="text-[14px] text-zinc-400 leading-relaxed mb-10 max-w-[300px] mx-auto font-medium text-justify">
+                    中国领先的高性价比大模型聚合资源。多模态全场景覆盖，极速一键调用，全方位助力业务智能升级。
+                </p>
+
+                <div class="flex flex-col space-y-3.5 w-full max-w-[280px] mx-auto">
+                    <button @click="triggerAction()" class="w-full bg-white text-black font-bold text-[15px] py-4 rounded-full shadow-[0_8px_30px_rgba(139,92,246,0.3)] active:scale-95 transition-transform flex items-center justify-center tracking-wide">
+                        免费获取 API Key <i class="ph-bold ph-arrow-right ml-2 text-lg"></i>
+                    </button>
+                    <button @click="triggerAction()" class="w-full bg-zinc-900 border border-zinc-800 text-white font-bold text-[15px] py-4 rounded-full active:bg-zinc-800 active:scale-95 transition-all tracking-wide">
+                        查看模型定价
+                    </button>
+                </div>
+            </div>
+
+            <div class="w-[120%] -ml-[10%] mt-20 overflow-hidden relative z-10 mask-horizontal-fade">
+                <div class="flex whitespace-nowrap animate-marquee w-[200%] opacity-40">
+                    <div class="flex-1 flex justify-around items-center">
+                        <span class="text-xl font-black text-white flex items-center"><i class="ph-fill ph-brain text-2xl mr-2"></i> DeepSeek V3</span>
+                        <span class="text-xl font-black text-white flex items-center"><i class="ph-fill ph-sparkle text-2xl mr-2"></i> Qwen 2.5</span>
+                        <span class="text-xl font-black text-white flex items-center"><i class="ph-fill ph-chat-teardrop-text text-2xl mr-2"></i> Kimi K2.5</span>
+                        <span class="text-xl font-black text-white flex items-center"><i class="ph-fill ph-infinity text-2xl mr-2"></i> GLM 4</span>
+                    </div>
+                    <div class="flex-1 flex justify-around items-center">
+                        <span class="text-xl font-black text-white flex items-center"><i class="ph-fill ph-brain text-2xl mr-2"></i> DeepSeek V3</span>
+                        <span class="text-xl font-black text-white flex items-center"><i class="ph-fill ph-sparkle text-2xl mr-2"></i> Qwen 2.5</span>
+                        <span class="text-xl font-black text-white flex items-center"><i class="ph-fill ph-chat-teardrop-text text-2xl mr-2"></i> Kimi K2.5</span>
+                        <span class="text-xl font-black text-white flex items-center"><i class="ph-fill ph-infinity text-2xl mr-2"></i> GLM 4</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="py-14 px-5 relative z-10">
+            <div class="text-center mb-10">
+                <h2 class="text-[26px] font-black text-white mb-2 tracking-tight">为何选择国产大模型？</h2>
+                <p class="text-[14px] text-zinc-500 font-medium">第一梯队性能表现，低至百分之一的调用成本</p>
+            </div>
+
+            <div class="glass-card rounded-[28px] p-1.5 relative overflow-hidden">
+                <div class="absolute top-0 left-1/4 w-1/2 h-1 bg-gradient-to-r from-transparent via-primary/80 to-transparent"></div>
+                
+                <div class="bg-[#0e0e11] rounded-[24px] p-5 pb-0">
+                    <div class="flex justify-between items-end border-b border-white/5 pb-4 mb-4">
+                        <div class="w-[24%] text-[12px] text-zinc-500 font-medium">对比维度</div>
+                        <div class="w-[38%] flex flex-col items-center">
+                            <span class="text-[10px] text-zinc-500 mb-1.5 tracking-widest font-bold">海外旗舰</span>
+                            <span class="text-[15px] font-black text-zinc-300 truncate w-full text-center">GPT-4o</span>
+                        </div>
+                        <div class="w-[38%] flex flex-col items-center">
+                            <span class="text-[10px] text-emerald-400 mb-1.5 tracking-widest font-bold">国产标杆</span>
+                            <span class="text-[15px] font-black text-white truncate w-full text-center">Kimi K2.5</span>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between items-center py-3.5 bg-white/[0.02] -mx-5 px-5">
+                        <div class="w-[24%] text-[13px] text-zinc-400 leading-tight">综合能力<br><span class="text-[10px] text-zinc-600 mt-1 block">中文场景</span></div>
+                        <div class="w-[38%] text-center font-mono text-[14px] text-zinc-300">优异</div>
+                        <div class="w-[38%] flex flex-col items-center justify-center">
+                            <span class="font-mono text-[15px] text-white font-bold flex items-center">
+                                卓越 <i class="ph-fill ph-fire text-orange-500 ml-1 text-sm"></i>
+                            </span>
+                            <span class="text-[9px] text-zinc-500 mt-1 font-medium">更懂中文语境</span>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between items-center py-3.5 px-5 -mx-5">
+                        <div class="w-[24%] text-[13px] text-zinc-400 leading-tight">输入价格<br><span class="text-[10px] text-zinc-600 mt-1 block">¥ / 1M Token</span></div>
+                        <div class="w-[38%] text-center font-mono text-[14px] text-zinc-400 line-through decoration-zinc-600 decoration-1">¥ 36.00</div>
+                        <div class="w-[38%] flex flex-col items-center">
+                            <span class="font-mono text-[16px] text-emerald-400 font-bold">¥ 3.60</span>
+                            <span class="text-[9px] text-zinc-400 mt-1">命中低至 <span class="text-emerald-400 font-bold">¥0.63</span></span>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between items-center py-3.5 bg-white/[0.02] -mx-5 px-5">
+                        <div class="w-[24%] text-[13px] text-zinc-400 leading-tight">输出价格<br><span class="text-[10px] text-zinc-600 mt-1 block">¥ / 1M Token</span></div>
+                        <div class="w-[38%] text-center font-mono text-[14px] text-zinc-400 line-through decoration-zinc-600 decoration-1">¥ 108.00</div>
+                        <div class="w-[38%] flex flex-col items-center">
+                            <span class="font-mono text-[16px] text-emerald-400 font-bold">¥ 18.90</span>
+                            <span class="bg-emerald-500/10 text-emerald-400 text-[9px] px-2 py-0.5 rounded border border-emerald-500/20 mt-1 font-bold">综合省 85%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-5 mt-1 bg-gradient-to-br from-emerald-500/10 to-transparent rounded-b-[24px]">
+                    <p class="text-[13px] text-zinc-300 leading-relaxed text-justify flex items-start">
+                        <i class="ph-fill ph-check-circle text-emerald-500 text-[18px] mr-2 shrink-0"></i>
+                        <span>以 Kimi K2.5、DeepSeek 为首的国产旗舰模型，完美支持长文本与复杂推理，成本仅为海外大厂零头。合规安全，无惧封号。</span>
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <section class="py-14 px-5 relative z-10">
+            <div class="text-center mb-10">
+                <h2 class="text-[26px] font-black text-white mb-2 tracking-tight">为高效开发者而生</h2>
+                <p class="text-[14px] text-zinc-500 font-medium">从灵活接口调用到企业级私有化部署</p>
+            </div>
+
+            <div class="space-y-4">
+                <div class="glass-card rounded-[24px] p-6 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-40 h-40 bg-blue-500/10 blur-[40px] rounded-full pointer-events-none"></div>
+                    <div class="w-14 h-14 rounded-[18px] bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center mb-5 shadow-lg shadow-blue-500/20">
+                        <i class="ph-fill ph-coins text-white text-[26px]"></i>
+                    </div>
+                    <h3 class="text-[18px] font-bold text-white mb-2.5">多模态全景模型聚合</h3>
+                    <p class="text-[14px] text-zinc-400 leading-relaxed text-justify">
+                        无缝聚合国内顶尖生成式大模型。只需配置一次 API Key，即可随心调用涵盖文本、代码、图文视觉的多模态能力，彻底告别多平台繁琐对接。
+                    </p>
+                </div>
+
+                <div class="glass-card rounded-[24px] p-6 relative overflow-hidden">
+                    <div class="absolute bottom-0 right-0 w-40 h-40 bg-primary/15 blur-[40px] rounded-full pointer-events-none"></div>
+                    <div class="w-14 h-14 rounded-[18px] bg-gradient-to-br from-primary to-purple-500 flex items-center justify-center mb-5 shadow-lg shadow-primary/20">
+                        <i class="ph-fill ph-buildings text-white text-[26px]"></i>
+                    </div>
+                    <h3 class="text-[18px] font-bold text-white mb-2.5">企业级私有化部署支持</h3>
+                    <p class="text-[14px] text-zinc-400 leading-relaxed text-justify">
+                        提供端到端的私有化部署方案。一站式解决底层性能优化、节点部署与自动化运维，完美符合政府、金融、医疗等行业严苛的合规与数据安全需求。
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="glass-card rounded-[24px] p-5 flex flex-col">
+                        <i class="ph-fill ph-activity text-emerald-400 text-[32px] mb-4"></i>
+                        <h3 class="text-[15px] font-bold text-white mb-2">高并发稳定</h3>
+                        <p class="text-[12px] text-zinc-400 leading-relaxed text-justify">企业级容错机制，保障全天候 99.9% SLA。从容应对千万级高并发流量冲击。</p>
+                    </div>
+                    <div class="glass-card rounded-[24px] p-5 flex flex-col">
+                        <i class="ph-fill ph-shield-check text-rose-400 text-[32px] mb-4"></i>
+                        <h3 class="text-[15px] font-bold text-white mb-2">金融级安全</h3>
+                        <p class="text-[12px] text-zinc-400 leading-relaxed text-justify">支持 BYOC 模式。计算网络与物理存储深度隔离，防范任何形式的数据外泄。</p>
+                    </div>
+                    <div class="glass-card rounded-[24px] p-5 flex flex-col">
+                        <i class="ph-fill ph-lightbulb text-amber-400 text-[32px] mb-4"></i>
+                        <h3 class="text-[15px] font-bold text-white mb-2">精细化成本</h3>
+                        <p class="text-[12px] text-zinc-400 leading-relaxed text-justify">可视化控制台提供 Token 级账单明细分析，助力产研团队实现成本效益最大化。</p>
+                    </div>
+                    <div class="glass-card rounded-[24px] p-5 flex flex-col">
+                        <i class="ph-fill ph-arrows-out-line-horizontal text-sky-400 text-[32px] mb-4"></i>
+                        <h3 class="text-[15px] font-bold text-white mb-2">无缝式扩展</h3>
+                        <p class="text-[12px] text-zinc-400 leading-relaxed text-justify">动态弹性扩容架构，完全适配复杂业务增长。支持混合云与多边缘节点统一部署。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="py-14 px-5 relative z-10 overflow-hidden">
+            <div class="text-center mb-10">
+                <h2 class="text-[26px] font-black text-white mb-2 tracking-tight">来自开发者的回声</h2>
+                <p class="text-[14px] text-zinc-500 max-w-[280px] mx-auto font-medium leading-relaxed">全球数万名极客与企业的信赖之选，Next API Hub 正在重塑开发效率。</p>
+            </div>
+
+            <div class="relative h-[650px] w-full overflow-hidden mask-vertical-fade">
+                <div class="grid grid-cols-2 gap-4 h-full">
+                    
+                    <div class="flex flex-col gap-4 animate-marquee-up hover:[animation-play-state:paused]">
+                        <div class="glass-card rounded-[22px] p-4 flex flex-col">
+                            <p class="text-[13px] text-zinc-300 leading-relaxed mb-4 text-justify font-medium">作为独立开发者，这个服务帮我省去了极大的充值对账成本。体验非常稳定，日常高频调试基本没遇到过中断。</p>
+                            <div class="flex items-center mt-auto">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah&backgroundColor=8b5cf6" class="w-[34px] h-[34px] rounded-full mr-2.5 bg-zinc-800 shrink-0">
+                                <div class="flex flex-col">
+                                    <p class="text-[12px] font-bold text-white mb-0.5">Sarah L.</p><p class="text-[10px] text-zinc-500">独立创作者 / iOS</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-[22px] p-4 flex flex-col">
+                            <p class="text-[13px] text-zinc-300 leading-relaxed mb-4 text-justify font-medium">Kimi 的 Context 缓存命中机制完美继承。处理几十万字长篇研报极其省钱，这在国内中转站里确实是独一份的技术实力。</p>
+                            <div class="flex items-center mt-auto">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Emily&backgroundColor=ec4899" class="w-[34px] h-[34px] rounded-full mr-2.5 bg-zinc-800 shrink-0">
+                                <div class="flex flex-col">
+                                    <p class="text-[12px] font-bold text-white mb-0.5">Emily W.</p><p class="text-[10px] text-zinc-500">AI 产品架构师</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-[22px] p-4 flex flex-col">
+                            <p class="text-[13px] text-zinc-300 leading-relaxed mb-4 text-justify font-medium">平台完全兼容 OpenAI 协议。我的 Cursor 和沉浸式翻译两分钟就全部切过去了，丝滑无缝，爽到飞起。</p>
+                            <div class="flex items-center mt-auto">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Alice&backgroundColor=10b981" class="w-[34px] h-[34px] rounded-full mr-2.5 bg-zinc-800 shrink-0">
+                                <div class="flex flex-col">
+                                    <p class="text-[12px] font-bold text-white mb-0.5">陈工</p><p class="text-[10px] text-zinc-500">算法工程师</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-[22px] p-4 flex flex-col">
+                            <p class="text-[13px] text-zinc-300 leading-relaxed mb-4 text-justify font-medium">DeepSeek V3 跑代码真的强，而且在这里买卡密充值非常方便，不需要去折腾境外的卡了。</p>
+                            <div class="flex items-center mt-auto">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Wang&backgroundColor=6366f1" class="w-[34px] h-[34px] rounded-full mr-2.5 bg-zinc-800 shrink-0">
+                                <div class="flex flex-col">
+                                    <p class="text-[12px] font-bold text-white mb-0.5">王同学</p><p class="text-[10px] text-zinc-500">计算机在读博士</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-[22px] p-4 flex flex-col">
+                            <p class="text-[13px] text-zinc-300 leading-relaxed mb-4 text-justify font-medium">作为独立开发者，这个服务帮我省去了极大的充值对账成本。体验非常稳定，日常高频调试基本没遇到过中断。</p>
+                            <div class="flex items-center mt-auto">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah&backgroundColor=8b5cf6" class="w-[34px] h-[34px] rounded-full mr-2.5 bg-zinc-800 shrink-0">
+                                <div class="flex flex-col">
+                                    <p class="text-[12px] font-bold text-white mb-0.5">Sarah L.</p><p class="text-[10px] text-zinc-500">独立创作者 / iOS</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-[22px] p-4 flex flex-col">
+                            <p class="text-[13px] text-zinc-300 leading-relaxed mb-4 text-justify font-medium">Kimi 的 Context 缓存命中机制完美继承。处理几十万字长篇研报极其省钱，这在国内中转站里确实是独一份的技术实力。</p>
+                            <div class="flex items-center mt-auto">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Emily&backgroundColor=ec4899" class="w-[34px] h-[34px] rounded-full mr-2.5 bg-zinc-800 shrink-0">
+                                <div class="flex flex-col">
+                                    <p class="text-[12px] font-bold text-white mb-0.5">Emily W.</p><p class="text-[10px] text-zinc-500">AI 产品架构师</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-4 animate-marquee-up hover:[animation-play-state:paused]" style="animation-delay: -12s;">
+                        <div class="glass-card rounded-[22px] p-4 flex flex-col">
+                            <p class="text-[13px] text-zinc-300 leading-relaxed mb-4 text-justify font-medium">按量额度的设计特别良心。团队业务高峰期完全不用担心限流和并发资源不够，官方底座速度也有保障。</p>
+                            <div class="flex items-center mt-auto">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=David&backgroundColor=3b82f6" class="w-[34px] h-[34px] rounded-full mr-2.5 bg-zinc-800 shrink-0">
+                                <div class="flex flex-col">
+                                    <p class="text-[12px] font-bold text-white mb-0.5">李先生</p><p class="text-[10px] text-zinc-500">研发负责 @ 独角兽企业</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-[22px] p-4 flex flex-col">
+                            <p class="text-[13px] text-zinc-300 leading-relaxed mb-4 text-justify font-medium">价格体系完全透明，严格 1:1 按照上游 Token 消耗计费，没有乱注水的坑。遇到调参问题客服也懂技术，强烈推荐。</p>
+                            <div class="flex items-center mt-auto">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Kevin&backgroundColor=f59e0b" class="w-[34px] h-[34px] rounded-full mr-2.5 bg-zinc-800 shrink-0">
+                                <div class="flex flex-col">
+                                    <p class="text-[12px] font-bold text-white mb-0.5">Kevin Z.</p><p class="text-[10px] text-zinc-500">高级后端研发</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-[22px] p-4 flex flex-col">
+                            <p class="text-[13px] text-zinc-300 leading-relaxed mb-4 text-justify font-medium">企业级私有化部署和严格的数据隔离能力，让我们在处理核心金融与用户隐私数据时没有任何后顾之忧。</p>
+                            <div class="flex items-center mt-auto">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Wu&backgroundColor=14b8a6" class="w-[34px] h-[34px] rounded-full mr-2.5 bg-zinc-800 shrink-0">
+                                <div class="flex flex-col">
+                                    <p class="text-[12px] font-bold text-white mb-0.5">吴总监</p><p class="text-[10px] text-zinc-500">数据中心 @ 金融科技</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-[22px] p-4 flex flex-col">
+                            <p class="text-[13px] text-zinc-300 leading-relaxed mb-4 text-justify font-medium">服务真的棒，遇到调优问题客服响应迅速，极速出清代码建议。</p>
+                            <div class="flex items-center mt-auto">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Zhang&backgroundColor=ef4444" class="w-[34px] h-[34px] rounded-full mr-2.5 bg-zinc-800 shrink-0">
+                                <div class="flex flex-col">
+                                    <p class="text-[12px] font-bold text-white mb-0.5">张先生</p><p class="text-[10px] text-zinc-500">前端架构师</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-[22px] p-4 flex flex-col">
+                            <p class="text-[13px] text-zinc-300 leading-relaxed mb-4 text-justify font-medium">按量额度的设计特别良心。团队业务高峰期完全不用担心限流和并发资源不够，官方底座速度也有保障。</p>
+                            <div class="flex items-center mt-auto">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=David&backgroundColor=3b82f6" class="w-[34px] h-[34px] rounded-full mr-2.5 bg-zinc-800 shrink-0">
+                                <div class="flex flex-col">
+                                    <p class="text-[12px] font-bold text-white mb-0.5">李先生</p><p class="text-[10px] text-zinc-500">研发负责 @ 独角兽企业</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-[22px] p-4 flex flex-col">
+                            <p class="text-[13px] text-zinc-300 leading-relaxed mb-4 text-justify font-medium">价格体系完全透明，严格 1:1 按照上游 Token 消耗计费，没有乱注水的坑。遇到调参问题客服也懂技术，强烈推荐。</p>
+                            <div class="flex items-center mt-auto">
+                                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Kevin&backgroundColor=f59e0b" class="w-[34px] h-[34px] rounded-full mr-2.5 bg-zinc-800 shrink-0">
+                                <div class="flex flex-col">
+                                    <p class="text-[12px] font-bold text-white mb-0.5">Kevin Z.</p><p class="text-[10px] text-zinc-500">高级后端研发</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="pt-6 pb-36 px-6 text-center relative z-20">
+            <h2 class="text-[26px] font-black text-white mb-3 tracking-tight">立即开启 AI 纪元</h2>
+            <p class="text-[13px] text-zinc-400 mb-8 px-2 leading-relaxed">现在注册，立享开发者专属入驻测试额度及全场官方模型 9 折直连特惠。</p>
+            
+            <button @click="triggerAction()" class="w-full bg-gradient-to-r from-primary to-purple-500 text-white font-bold text-[16px] py-4 rounded-[20px] shadow-xl shadow-primary/30 active:scale-[0.98] transition-transform tracking-wide flex justify-center items-center">
+                <i class="ph-bold ph-rocket-launch mr-2 text-xl"></i> 免费获取体验额度
+            </button>
+            <button @click="triggerAction()" class="w-full mt-4 bg-zinc-900 text-zinc-300 font-bold text-[14px] py-4 rounded-[20px] active:bg-zinc-800 transition-colors border border-zinc-800 flex justify-center items-center">
+                联系商务咨询私有化部署
+            </button>
+
+            <div class="mt-16 flex justify-center space-x-8 text-zinc-600 text-[26px]">
+                <i class="ph-fill ph-whatsapp-logo hover:text-green-500 transition-colors cursor-pointer"></i>
+                <i class="ph-fill ph-google-logo hover:text-white transition-colors cursor-pointer"></i>
+                <i class="ph-fill ph-github-logo hover:text-white transition-colors cursor-pointer"></i>
+                <i class="ph-fill ph-envelope-simple hover:text-white transition-colors cursor-pointer"></i>
+            </div>
+            <p class="text-[11px] text-zinc-600 mt-6 font-mono">© 2026 Next API Hub. All rights reserved.</p>
+        </section>
+
+        <div class="fixed bottom-0 w-full max-w-[480px] px-5 py-4 bg-[#0a0a0c]/85 backdrop-blur-xl border-t border-white/5 z-50 pb-[calc(env(safe-area-inset-bottom)+16px)] shadow-[0_-10px_30px_rgba(0,0,0,0.5)]">
+            <div class="flex items-center justify-between">
+                <div class="flex flex-col">
+                    <span class="text-white font-bold text-[17px] leading-tight flex items-end">
+                        超低成本 <span class="text-[11px] text-zinc-500 font-medium ml-1.5 mb-0.5 line-through decoration-zinc-500">高门槛</span>
+                    </span>
+                    <span class="text-[11px] text-primary font-medium tracking-wide mt-1">全场 9折 直连大厂底座</span>
+                </div>
+                <button @click="triggerAction()" class="bg-white text-black px-6 py-3 rounded-full text-[14px] font-bold shadow-lg active:scale-95 transition-transform flex items-center shrink-0">
+                    进入后台 <i class="ph-bold ph-arrow-right ml-1.5 text-lg"></i>
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <div x-show="currentView === 'app'" class="w-full max-w-[480px] h-full bg-zinc-950 flex flex-col relative shadow-2xl overflow-hidden" x-data="mobileAppData()" style="display: none;" x-transition.opacity>
+
+        <header class="h-14 border-b border-zinc-800 flex items-center justify-between px-4 bg-zinc-950 shrink-0 z-30 pt-[env(safe-area-inset-top)] relative">
+            <div class="flex items-center">
+                <i class="ph-fill ph-hexagon text-primary text-2xl mr-2"></i>
+                <h1 class="text-lg font-bold text-white tracking-wide" x-text="navItems.find(i => i.id === activeTab).headerTitle"></h1>
+            </div>
+            <div class="flex items-center space-x-3">
+                <button @click="showDocsPage = true" class="text-zinc-400 hover:text-white relative p-1 active:scale-95 transition-transform">
+                    <i class="ph ph-bell text-[22px]"></i>
+                    <span class="absolute top-0.5 right-0.5 w-2 h-2 bg-red-500 border border-zinc-950 rounded-full animate-pulse"></span>
+                </button>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-y-auto no-scrollbar relative pb-28">
+            
+            <div x-show="activeTab === 'home'" class="fade-enter">
+                
+                <div class="sticky top-0 z-20 bg-zinc-950/95 backdrop-blur-2xl px-4 pt-4 pb-3 mb-5 border-b border-zinc-800/80 shadow-md shadow-black/50">
+                    <div class="flex space-x-2.5 overflow-x-auto no-scrollbar pb-1">
+                        <template x-for="cat in ['全部', 'DeepSeek', 'Qwen', 'GLM', 'Kimi', 'MiniMax']">
+                            <button @click="selectedProvider = cat" 
+                                    :class="selectedProvider === cat ? 'bg-zinc-100 text-zinc-900 shadow-sm' : 'bg-zinc-900 text-zinc-400 border border-zinc-800/80'"
+                                    class="px-4 py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition-all active:scale-95" x-text="cat"></button>
+                        </template>
+                    </div>
+                    <div class="text-[11px] text-zinc-500 mt-2.5 flex justify-between items-center">
+                        <span class="flex items-center">全场官方价 <span class="text-green-400 font-bold bg-green-500/10 px-1.5 py-0.5 rounded ml-1.5 leading-none border border-green-500/20">9折</span> <span class="ml-1.5">特惠中</span></span>
+                        <span x-text="'共 ' + filteredModels().length + ' 款模型'" class="font-medium"></span>
+                    </div>
+                </div>
+
+                <div class="px-4">
+                    <div class="bg-zinc-900 border border-zinc-800/80 rounded-2xl p-5 mb-6 shadow-sm relative overflow-hidden group flex justify-between items-center">
+                        <div class="absolute -top-12 -right-12 w-40 h-40 bg-primary/20 blur-[40px] rounded-full"></div>
+                        <div class="relative z-10">
+                            <span class="text-zinc-400 text-[11px] flex items-center mb-1.5 tracking-wide">当前可用余额</span>
+                            <p class="text-[28px] font-bold font-mono text-white tracking-tight leading-none" x-text="'¥' + balance.toFixed(4)"></p>
+                        </div>
+                        <button @click="activeTab = 'billing'" class="relative z-10 bg-primary/15 text-primary px-5 py-2 rounded-full text-xs font-bold border border-primary/20 active:bg-primary/30 transition-colors">
+                            去充值
+                        </button>
+                    </div>
+
+                    <div class="space-y-4">
+                        <template x-for="model in filteredModels()" :key="model.id">
+                            <div class="bg-zinc-900 border border-zinc-800/80 rounded-[18px] p-4 flex flex-col relative overflow-hidden transition-transform">
+                                <div class="flex justify-between items-start mb-3">
+                                    <div class="flex items-center w-[75%]">
+                                        <div class="w-9 h-9 rounded-full flex items-center justify-center mr-3 text-sm font-black text-white shadow-md border border-white/10 shrink-0" :class="getProviderColor(model.provider)" x-text="model.provider.charAt(0)"></div>
+                                        <div class="flex flex-col justify-center overflow-hidden">
+                                            <h3 class="text-white font-bold text-[14px] leading-tight truncate" x-text="model.name"></h3>
+                                            <p class="text-[10px] text-zinc-500 font-mono mt-0.5 truncate" x-text="model.id"></p>
+                                        </div>
+                                    </div>
+                                    <span class="bg-zinc-800/80 border border-zinc-700/50 text-zinc-300 text-[9px] px-1.5 py-0.5 rounded-md font-mono shrink-0" x-show="model.isPro">PRO</span>
+                                </div>
+                                <div class="bg-zinc-950/60 rounded-xl p-3 flex items-center justify-between border border-zinc-800/50">
+                                    <div class="flex flex-col justify-center w-full">
+                                        <div class="text-[10px] text-zinc-500 mb-1.5 flex items-center">
+                                            折扣价 (¥/1M Tokens)
+                                        </div>
+                                        <div class="flex items-center justify-between w-full">
+                                            <div class="flex flex-wrap items-center font-mono text-[12px] gap-y-1">
+                                                <template x-if="model.hitPrice">
+                                                    <div class="flex items-center mr-2.5">
+                                                        <span class="text-zinc-500 text-[10px] mr-1">HIT:</span>
+                                                        <span class="text-green-400 font-bold" x-text="model.hitPrice"></span>
+                                                    </div>
+                                                </template>
+                                                <div class="flex items-center mr-2.5">
+                                                    <span class="text-zinc-500 text-[10px] mr-1">IN:</span>
+                                                    <span class="text-white font-bold" x-text="(model.inPrice * 0.9).toFixed(2)"></span>
+                                                    <span class="text-zinc-600 text-[9px] line-through ml-1" x-text="model.inPrice.toFixed(2)"></span>
+                                                </div>
+                                                <div class="flex items-center">
+                                                    <span class="text-zinc-500 text-[10px] mr-1">OUT:</span>
+                                                    <span class="text-white font-bold text-primary" x-text="(model.outPrice * 0.9).toFixed(2)"></span>
+                                                    <span class="text-zinc-600 text-[9px] line-through ml-1" x-text="model.outPrice.toFixed(2)"></span>
+                                                </div>
+                                            </div>
+                                            <div class="flex items-center space-x-2 shrink-0 ml-2">
+                                                <button @click="openChatPlayground(model)" class="bg-primary/10 border border-primary/30 text-primary px-3 h-[34px] rounded-[10px] hover:bg-primary/20 active:scale-95 transition-all flex items-center justify-center text-[12px] font-bold shadow-sm">
+                                                    <i class="ph-bold ph-chat-circle-text mr-1.5 text-sm"></i> 测试
+                                                </button>
+                                                <button @click="copyToClipboard(model.id)" class="bg-zinc-800 text-zinc-400 w-[34px] h-[34px] rounded-[10px] hover:text-white active:bg-zinc-700 active:scale-95 transition-all shadow-sm flex items-center justify-center shrink-0 border border-zinc-700/50">
+                                                    <i class="ph ph-copy text-[16px]"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                        <div x-show="filteredModels().length === 0" class="py-10 text-center text-zinc-500 text-[13px]">
+                            未找到匹配的模型
+                        </div>
+                        <div class="h-2 w-full"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div x-show="activeTab === 'keys'" class="fade-enter px-4 pt-5" style="display: none;">
+                <button @click="showKeyModal = true" class="w-full bg-primary/10 border border-primary/50 border-dashed text-primary py-3.5 rounded-2xl text-sm font-bold active:bg-primary/20 transition-colors flex items-center justify-center mb-6">
+                    <i class="ph-bold ph-plus mr-1.5 text-lg"></i> 创建新密钥
+                </button>
+                <div class="space-y-4">
+                    <template x-for="(key, index) in apiKeys" :key="index">
+                        <div class="bg-zinc-900 border border-zinc-800/80 rounded-[18px] p-5 shadow-sm">
+                            <div class="flex justify-between items-center mb-4">
+                                <div class="flex items-center">
+                                    <div class="w-2.5 h-2.5 rounded-full mr-2.5 shadow-inner shrink-0" :class="key.status ? 'bg-green-500' : 'bg-red-500'"></div>
+                                    <span class="text-white font-bold text-[15px] tracking-wide truncate max-w-[200px]" x-text="key.name"></span>
+                                </div>
+                                <div class="flex items-center space-x-3.5 shrink-0">
+                                    <button @click="key.status = !key.status" class="text-zinc-500"><i :class="key.status ? 'ph-fill ph-toggle-right text-primary text-[26px]' : 'ph ph-toggle-left text-[26px]'"></i></button>
+                                    <button @click="apiKeys.splice(index, 1)" class="text-zinc-500 hover:text-red-400"><i class="ph ph-trash text-lg"></i></button>
+                                </div>
+                            </div>
+                            <div class="bg-zinc-950 border border-zinc-800/50 rounded-xl p-3 flex items-center justify-between mb-4 active:border-zinc-700 transition-colors" @click="copyToClipboard(key.value)">
+                                <span class="font-mono text-[13px] text-zinc-400 tracking-wider truncate" x-text="maskKey(key.value)"></span>
+                                <i class="ph ph-copy text-zinc-500 text-base shrink-0 ml-2"></i>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[11px] text-zinc-500 mb-2 font-medium">
+                                    <span>额度消耗</span><span class="font-mono" x-text="`¥${key.used.toFixed(2)} / ${key.quota === -1 ? '无限制' : '¥'+key.quota}`"></span>
+                                </div>
+                                <div class="w-full h-1.5 bg-zinc-950 rounded-full overflow-hidden" x-show="key.quota !== -1">
+                                    <div class="h-full bg-primary rounded-full" :style="`width: ${(key.used / key.quota) * 100}%`"></div>
+                                </div>
+                                <p class="text-[10px] text-zinc-600 mt-2.5 text-right" x-text="'创建于 ' + key.date"></p>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <div x-show="activeTab === 'billing'" class="fade-enter px-4 pt-5" style="display: none;">
+                
+                <div class="bg-zinc-900 border border-zinc-800/80 rounded-[20px] p-6 mb-5 shadow-lg relative overflow-hidden">
+                    <div class="absolute -top-12 -right-12 w-32 h-32 bg-primary/20 blur-[40px] rounded-full pointer-events-none"></div>
+                    <div class="relative z-10 flex justify-between items-center">
+                        <div>
+                            <span class="text-zinc-400 text-[12px] flex items-center mb-1.5 tracking-wide">
+                                <i class="ph-fill ph-wallet text-primary mr-1.5 text-[16px]"></i> 账户可用余额
+                            </span>
+                            <p class="text-[32px] font-bold font-mono text-white tracking-tight leading-none" x-text="'¥' + balance.toFixed(4)"></p>
+                        </div>
+                        <div class="bg-green-500/10 border border-green-500/20 px-2.5 py-1 rounded-full flex items-center shrink-0 mt-2">
+                            <div class="w-1.5 h-1.5 bg-green-500 rounded-full mr-1.5 animate-pulse"></div>
+                            <span class="text-green-400 text-[10px] font-bold tracking-wide">状态正常</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-zinc-900 border border-zinc-800/80 rounded-[20px] p-5 mb-5 shadow-lg flex flex-col">
+                    <div class="flex justify-between items-center mb-1">
+                        <h3 class="text-[14px] font-bold text-white tracking-wide flex items-center">
+                            <i class="ph-fill ph-chart-bar text-primary text-[18px] mr-2"></i> 消耗趋势
+                        </h3>
+                        <span class="text-[10px] text-zinc-500 font-medium">近 7 日</span>
+                    </div>
+                    <div class="flex items-end justify-between h-[80px] mt-3 space-x-1.5 border-b border-zinc-800/50 pb-2">
+                        <template x-for="day in trendData" :key="day.date">
+                            <div class="flex flex-col items-center flex-1 h-full group">
+                                <div class="w-full relative flex justify-center flex-1 items-end">
+                                    <span class="absolute -top-6 text-[9px] text-white bg-zinc-800 px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity font-mono z-10" x-text="'¥'+day.amount"></span>
+                                    <div class="w-full max-w-[20px] bg-primary/80 rounded-t-[4px] hover:bg-primary transition-colors cursor-pointer" 
+                                         :style="`height: ${(day.amount / maxTrendValue) * 100}%`"></div>
+                                </div>
+                                <span class="text-[9px] text-zinc-500 mt-1.5 font-medium" :class="day.date === '今日' ? 'text-primary' : ''" x-text="day.date"></span>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="bg-zinc-900 border border-zinc-800/80 rounded-[20px] p-6 mb-6 shadow-lg">
+                    <div class="flex items-center mb-4"><i class="ph-fill ph-ticket text-primary text-[22px] mr-2.5"></i><h3 class="text-base font-bold text-white tracking-wide">兑换码充值</h3></div>
+                    <p class="text-[13px] text-zinc-400 mb-6 leading-relaxed text-justify">获取平台额度最快的方式。请在下方的输入框中粘贴您购买的 16 位卡密兑换码 (1 RMB = 1 额度)。</p>
+                    
+                    <div class="relative w-full mb-5">
+                        <i class="ph ph-keyboard absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500 text-[20px]"></i>
+                        <input type="text" x-model="redeemCodeInput" placeholder="在此粘贴兑换码..." class="w-full bg-zinc-950 border border-zinc-800 rounded-xl py-3.5 pl-12 pr-4 text-sm text-white focus:border-primary/50 outline-none transition-all font-mono tracking-wide">
+                    </div>
+                    
+                    <button @click="redeemCode()" :disabled="!redeemCodeInput" class="w-full bg-primary text-white font-bold py-3.5 rounded-xl active:scale-[0.98] transition-all flex justify-center items-center text-sm disabled:opacity-50 disabled:bg-zinc-800 disabled:text-zinc-500 shadow-lg shadow-primary/20">
+                        <i class="ph-bold ph-check-circle mr-2 text-[18px]"></i> 立即兑换
+                    </button>
+                    
+                    <div class="mt-6 pt-5 border-t border-zinc-800/50 text-center">
+                        <button @click="simulateExternalLink()" class="text-[12px] text-zinc-400 flex justify-center items-center w-full active:text-primary transition-colors">
+                            还没有兑换码？ <span class="text-primary mx-1 font-medium">前往发卡网购买</span> <i class="ph-bold ph-arrow-up-right"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="mb-3.5 flex items-center justify-between px-1 mt-8">
+                    <h3 class="text-[15px] font-bold text-white tracking-wide">近期使用明细</h3>
+                    <button @click="showBillingDetails = true" class="text-xs font-medium text-zinc-400 active:text-primary transition-colors flex items-center bg-zinc-900 px-3 py-1.5 rounded-full border border-zinc-800/80">
+                        全部明细 <i class="ph-bold ph-caret-right ml-1"></i>
+                    </button>
+                </div>
+                
+                <div class="space-y-3">
+                    <template x-for="(log, i) in billingLogs.slice(0, 3)" :key="i">
+                        <div class="bg-zinc-900 border border-zinc-800/80 rounded-[16px] p-4 flex justify-between items-center">
+                            <div>
+                                <p class="text-[14px] font-bold text-white mb-1 flex items-center tracking-tight">
+                                    <i :class="log.type === '充值' ? 'ph-fill ph-ticket text-green-500' : 'ph-fill ph-cpu text-primary'" class="mr-2 text-[18px] shrink-0"></i>
+                                    <span class="truncate max-w-[150px]" x-text="log.title"></span>
+                                </p>
+                                <p class="text-[11px] text-zinc-500 font-mono ml-[26px]" x-text="log.date"></p>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <p class="font-mono font-bold text-[15px] tracking-tight" :class="log.type === '充值' ? 'text-green-400' : 'text-zinc-200'" x-text="(log.type==='充值'?'+':'-') + '¥' + log.amount"></p>
+                                <p class="text-[10px] text-zinc-600 mt-0.5 font-medium" x-text="log.status"></p>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <div x-show="activeTab === 'profile'" class="fade-enter px-4 pt-5" style="display: none;">
+                <div class="flex flex-col items-center justify-center py-6 mb-4">
+                    <div class="w-20 h-20 rounded-full bg-gradient-to-tr from-primary to-purple-400 flex items-center justify-center text-white font-bold text-3xl shadow-lg shadow-primary/20 mb-3 shrink-0">U</div>
+                    <p class="text-xl font-bold text-white mb-1 tracking-wide">dev@example.com</p>
+                    <span class="bg-zinc-800 text-zinc-400 text-[11px] px-2.5 py-0.5 rounded-full font-mono">ID: 10086</span>
+                </div>
+                <div class="bg-zinc-900 border border-zinc-800/80 rounded-2xl overflow-hidden mb-6">
+                    <div class="flex justify-between items-center px-5 py-4 border-b border-zinc-800/50 active:bg-zinc-800/50 transition-colors">
+                        <div class="flex items-center text-[15px] font-medium text-zinc-200"><i class="ph-fill ph-user-circle text-[22px] mr-3 text-zinc-400"></i> 个人资料</div><i class="ph ph-caret-right text-zinc-600"></i>
+                    </div>
+                    <div @click="showBillingDetails = true" class="flex justify-between items-center px-5 py-4 border-b border-zinc-800/50 active:bg-zinc-800/50 cursor-pointer transition-colors">
+                        <div class="flex items-center text-[15px] font-medium text-zinc-200"><i class="ph-fill ph-list-dashes text-[22px] mr-3 text-zinc-400"></i> 账单与明细</div><i class="ph ph-caret-right text-zinc-600"></i>
+                    </div>
+                    <div @click="showDocsPage = true" class="flex justify-between items-center px-5 py-4 active:bg-zinc-800/50 transition-colors cursor-pointer">
+                        <div class="flex items-center text-[15px] font-medium text-zinc-200"><i class="ph-fill ph-book-open text-[22px] mr-3 text-zinc-400"></i> 使用文档与客服</div><i class="ph ph-caret-right text-zinc-600"></i>
+                    </div>
+                </div>
+                <button class="w-full bg-zinc-900 border border-zinc-800/80 text-red-400 py-3.5 rounded-2xl font-bold text-[15px] active:bg-zinc-800 transition-colors">退出登录</button>
+            </div>
+        </div>
+
+        <nav class="absolute bottom-0 left-0 w-full h-[72px] pb-[env(safe-area-inset-bottom)] bg-zinc-950/95 backdrop-blur-xl border-t border-zinc-800/80 flex items-center justify-around z-20">
+            <template x-for="item in navItems" :key="item.id">
+                <button @click="activeTab = item.id" class="flex flex-col items-center justify-center w-full h-full relative pt-1.5 active:scale-95 transition-transform">
+                    <i :class="[activeTab === item.id ? item.iconFill + ' text-primary' : item.icon + ' text-zinc-500']" class="text-[24px] mb-1 transition-colors"></i>
+                    <span x-text="item.label" :class="activeTab === item.id ? 'text-primary font-bold' : 'text-zinc-500 font-medium'" class="text-[10px] tracking-wide transition-colors"></span>
+                </button>
+            </template>
+        </nav>
+        
+        <div x-show="showBillingDetails" class="absolute inset-0 z-40 bg-zinc-950 flex flex-col" style="display: none;"
+             x-transition:enter="transition ease-out duration-300" x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
+             x-transition:leave="transition ease-in duration-200" x-transition:leave-start="translate-x-0" x-transition:leave-end="translate-x-full">
+            
+            <header class="h-14 border-b border-zinc-800 flex items-center px-4 bg-zinc-950 shrink-0 pt-[env(safe-area-inset-top)] relative">
+                <button @click="showBillingDetails = false" class="text-zinc-300 p-2 absolute left-2 hover:bg-zinc-800 rounded-full transition-colors"><i class="ph-bold ph-caret-left text-xl"></i></button>
+                <h2 class="text-[17px] font-bold text-white w-full text-center tracking-wide">使用明细</h2>
+            </header>
+
+            <div class="flex px-4 py-3 border-b border-zinc-800/50 bg-zinc-950/80 backdrop-blur sticky top-0 z-10 space-x-3 shrink-0">
+                <template x-for="filter in ['全部', '消费', '充值']">
+                    <button @click="billingFilter = filter" 
+                            :class="billingFilter === filter ? 'bg-primary text-white border-primary shadow-md shadow-primary/20' : 'bg-zinc-900 text-zinc-400 border-zinc-800/80'"
+                            class="px-5 py-1.5 rounded-full text-[13px] font-bold border transition-all active:scale-95" x-text="filter"></button>
+                </template>
+            </div>
+
+            <div class="flex-1 overflow-y-auto no-scrollbar p-4 pb-10">
+                <div class="space-y-3.5">
+                    <template x-for="(log, i) in filteredBillingLogs()" :key="i">
+                        <div class="bg-zinc-900 border border-zinc-800/80 rounded-[16px] p-4">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="flex items-center">
+                                    <div class="w-9 h-9 rounded-full flex items-center justify-center mr-3 shrink-0" :class="log.type === '充值' ? 'bg-green-500/10 text-green-500' : 'bg-primary/10 text-primary'">
+                                        <i :class="log.type === '充值' ? 'ph-fill ph-ticket' : 'ph-fill ph-cpu'" class="text-[20px]"></i>
+                                    </div>
+                                    <div class="flex flex-col justify-center">
+                                        <p class="text-[15px] font-bold text-white mb-0.5 tracking-tight truncate max-w-[160px]" x-text="log.title"></p>
+                                        <p class="text-[11px] text-zinc-500 font-mono" x-text="log.date"></p>
+                                    </div>
+                                </div>
+                                <div class="text-right flex flex-col justify-center shrink-0">
+                                    <p class="font-mono font-bold text-[16px] tracking-tight" :class="log.type === '充值' ? 'text-green-400' : 'text-zinc-200'" x-text="(log.type==='充值'?'+':'-') + '¥' + log.amount"></p>
+                                    <p class="text-[10px] text-zinc-500 mt-0.5 font-medium" x-text="log.status"></p>
+                                </div>
+                            </div>
+                            
+                            <div x-show="log.type === '消费'" class="mt-3.5 pt-3.5 border-t border-zinc-800/50 flex justify-between items-center text-[11px]">
+                                <div class="text-zinc-500 flex items-center space-x-2">
+                                    <span>提问: <span class="text-zinc-300 font-mono font-medium" x-text="log.promptTokens || 0"></span></span>
+                                    <span class="text-zinc-700">|</span>
+                                    <span>回答: <span class="text-zinc-300 font-mono font-medium" x-text="log.completionTokens || 0"></span></span>
+                                </div>
+                                <span class="bg-zinc-950/50 border border-zinc-800 px-2 py-0.5 rounded-md font-mono text-zinc-400 truncate max-w-[100px]" x-text="log.keyName"></span>
+                            </div>
+                        </div>
+                    </template>
+                    <div x-show="filteredBillingLogs().length === 0" class="py-10 text-center text-zinc-500 text-[13px]">暂无符合条件的记录</div>
+                </div>
+            </div>
+        </div>
+
+        <div x-show="showDocsPage" class="absolute inset-0 z-40 bg-zinc-950 flex flex-col" style="display: none;"
+             x-transition:enter="transition ease-out duration-300" x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
+             x-transition:leave="transition ease-in duration-200" x-transition:leave-start="translate-x-0" x-transition:leave-end="translate-x-full">
+            
+            <header class="h-14 border-b border-zinc-800 flex items-center px-4 bg-zinc-950 shrink-0 pt-[env(safe-area-inset-top)] relative z-10">
+                <button @click="showDocsPage = false" class="text-zinc-300 p-2 absolute left-2 hover:bg-zinc-800 rounded-full transition-colors"><i class="ph-bold ph-caret-left text-xl"></i></button>
+                <h2 class="text-[17px] font-bold text-white w-full text-center tracking-wide">文档与支持</h2>
+            </header>
+
+            <div class="flex-1 overflow-y-auto no-scrollbar p-5 pb-20 space-y-7">
+                <section>
+                    <h3 class="text-primary font-bold text-[15px] mb-3 flex items-center">
+                        <i class="ph-fill ph-book-open text-[20px] mr-2"></i> 产品介绍
+                    </h3>
+                    <div class="text-[13px] text-zinc-400 leading-relaxed text-justify px-1">
+                        Next API Hub 是一个专为开发者打造的高性能大模型 API 聚合中转平台。我们提供完全兼容 OpenAI 规范的统一接口，您只需一次充值、获取一个 Key，即可无缝调用 DeepSeek、Qwen、Kimi、GLM 等全网主流模型，免去繁琐的多平台注册和计费烦恼。
+                    </div>
+                </section>
+                
+                <section>
+                    <h3 class="text-primary font-bold text-[15px] mb-3 flex items-center">
+                        <i class="ph-fill ph-rocket-launch text-[20px] mr-2"></i> 快速上手
+                    </h3>
+                    <div class="px-1">
+                        <ol class="list-decimal pl-4 space-y-4 marker:text-zinc-500 text-[13px] text-zinc-300 font-medium">
+                            <li class="pl-1.5">前往 <span class="text-white font-bold">财务中心</span>，使用兑换码获取平台额度。</li>
+                            <li class="pl-1.5">前往 <span class="text-white font-bold">我的密钥</span>，点击生成您的专属 API Key (sk-...)。</li>
+                            <li class="pl-1.5">
+                                <p class="mb-2.5">在您的客户端或代码中，将服务商选择为 OpenAI，填入密钥，并将接口地址修改为：</p>
+                                <div class="bg-zinc-900/50 px-3.5 py-3 rounded-xl border border-zinc-800/80 text-[12px] text-primary font-mono tracking-wide overflow-x-auto whitespace-nowrap">
+                                    https://api.nexthub.com/v1
+                                </div>
+                            </li>
+                        </ol>
+                    </div>
+                </section>
+
+                <section>
+                    <h3 class="text-primary font-bold text-[15px] mb-3 flex items-center">
+                        <i class="ph-fill ph-question text-[20px] mr-2"></i> 常见问题 (FAQ)
+                    </h3>
+                    <div class="space-y-3">
+                        <div class="bg-zinc-900 border border-zinc-800/80 rounded-2xl p-5 shadow-sm">
+                            <p class="text-white text-[14px] font-bold mb-2 tracking-tight flex items-start">
+                                <span class="text-primary mr-2">Q.</span> 为什么请求报错 401？
+                            </p>
+                            <p class="text-[13px] text-zinc-500 leading-relaxed pl-6 text-justify">
+                                请检查您的 API Key 是否复制完整，且没有包含多余的空格。同时请确认您的账户可用余额大于 0。
+                            </p>
+                        </div>
+                        <div class="bg-zinc-900 border border-zinc-800/80 rounded-2xl p-5 shadow-sm">
+                            <p class="text-white text-[14px] font-bold mb-2 tracking-tight flex items-start">
+                                <span class="text-primary mr-2">Q.</span> Kimi 的缓存命中如何计费？
+                            </p>
+                            <p class="text-[13px] text-zinc-500 leading-relaxed pl-6 text-justify">
+                                系统与 Kimi 官方底层直连，会自动识别您的多轮对话是否命中上游缓存，并在结算单中自动应用低价的命中折扣费率，绝不多扣。
+                            </p>
+                        </div>
+                    </div>
+                </section>
+
+                <section>
+                    <h3 class="text-primary font-bold text-[15px] mb-3 flex items-center">
+                        <i class="ph-fill ph-headset text-[20px] mr-2"></i> 联系客服
+                    </h3>
+                    <div class="bg-gradient-to-r from-zinc-900 to-primary/10 border border-primary/20 rounded-2xl p-5 flex flex-row justify-between items-center shadow-lg gap-4">
+                        <div class="flex flex-col">
+                            <p class="text-white font-bold text-[15px] mb-1">在线人工支持</p>
+                            <p class="text-[11px] text-zinc-400">服务时间: 09:00 - 22:00</p>
+                        </div>
+                        <button class="bg-primary text-white px-5 py-2.5 rounded-full text-[13px] font-bold shadow-md shadow-primary/30 active:scale-95 transition-all shrink-0">
+                            发起咨询
+                        </button>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <div x-show="showChatModal" class="absolute inset-0 z-50 bg-zinc-950 flex flex-col" style="display: none;"
+             x-transition:enter="transition ease-out duration-300" x-transition:enter-start="translate-y-full" x-transition:enter-end="translate-y-0"
+             x-transition:leave="transition ease-in duration-200" x-transition:leave-start="translate-y-0" x-transition:leave-end="translate-y-full">
+            
+            <header class="h-14 border-b border-zinc-800 flex items-center justify-between px-4 bg-zinc-950/90 backdrop-blur shrink-0 pt-[env(safe-area-inset-top)] relative z-20">
+                <div class="flex items-center space-x-2">
+                    <button @click="showChatModal = false" class="text-zinc-400 p-1.5 -ml-1.5 hover:bg-zinc-800 rounded-full transition-colors active:scale-90"><i class="ph-bold ph-caret-down text-xl"></i></button>
+                    <div class="flex flex-col">
+                        <span class="text-[14px] font-bold text-white tracking-wide leading-tight flex items-center" x-text="currentChatModel?.name"></span>
+                        <span class="text-[10px] text-green-400 font-mono tracking-tight flex items-center"><span class="w-1.5 h-1.5 bg-green-500 rounded-full mr-1 animate-pulse"></span> 模型运行中</span>
+                    </div>
+                </div>
+                <div class="text-[10px] bg-zinc-900 border border-zinc-800 px-2 py-1 rounded-md font-mono text-zinc-400" x-text="currentChatModel?.context"></div>
+            </header>
+
+            <div id="chat-container" class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-5 bg-[#0e0e11]">
+                <div class="text-center text-[11px] text-zinc-600 font-medium mb-2 mt-2">测试调用将使用您的默认账号进行真实计费模拟</div>
+                
+                <template x-for="(msg, index) in chatMessages" :key="index">
+                    <div class="flex w-full" :class="msg.role === 'user' ? 'justify-end' : 'justify-start'">
+                        <div x-show="msg.role === 'assistant'" class="w-8 h-8 rounded-full flex items-center justify-center mr-2 text-xs font-black text-white shrink-0 mt-1 shadow-sm border border-zinc-800" :class="getProviderColor(currentChatModel?.provider)" x-text="currentChatModel?.provider.charAt(0)"></div>
+                        <div class="relative max-w-[75%] px-3.5 py-2.5 rounded-2xl text-[14px] leading-relaxed shadow-sm break-words"
+                             :class="msg.role === 'user' ? 'bg-primary text-white rounded-tr-sm chat-bubble-user' : 'bg-zinc-800/80 text-zinc-200 border border-zinc-700/30 rounded-tl-sm chat-bubble-assistant'"
+                             x-html="msg.content.replace(/\n/g, '<br>')">
+                        </div>
+                    </div>
+                </template>
+
+                <div x-show="isChatting" class="flex w-full justify-start mt-4">
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center mr-2 text-xs font-black text-white shrink-0 border border-zinc-800" :class="getProviderColor(currentChatModel?.provider)" x-text="currentChatModel?.provider.charAt(0)"></div>
+                    <div class="bg-zinc-800/80 border border-zinc-700/30 px-4 py-3 rounded-2xl rounded-tl-sm flex items-center space-x-1.5 h-[38px]">
+                        <div class="w-1.5 h-1.5 bg-zinc-400 rounded-full animate-bounce" style="animation-delay: 0ms;"></div>
+                        <div class="w-1.5 h-1.5 bg-zinc-400 rounded-full animate-bounce" style="animation-delay: 150ms;"></div>
+                        <div class="w-1.5 h-1.5 bg-zinc-400 rounded-full animate-bounce" style="animation-delay: 300ms;"></div>
+                    </div>
+                </div>
+                <div class="h-2"></div>
+            </div>
+
+            <div class="p-3 pb-[calc(env(safe-area-inset-bottom)+12px)] bg-zinc-950 border-t border-zinc-800/80 shrink-0">
+                <div class="flex items-end bg-zinc-900 border border-zinc-800 rounded-2xl p-1 shadow-sm">
+                    <textarea x-model="chatInput" rows="1" placeholder="输入测试内容..." class="flex-1 bg-transparent text-white text-[14px] px-3 py-2.5 outline-none resize-none max-h-[100px] leading-snug placeholder-zinc-600" @keydown.enter.prevent="sendMessage()"></textarea>
+                    <button @click="sendMessage()" :disabled="!chatInput.trim() || isChatting" class="w-9 h-9 m-1 rounded-xl flex items-center justify-center shrink-0 transition-all" :class="chatInput.trim() && !isChatting ? 'bg-primary text-white shadow-md active:scale-95' : 'bg-zinc-800 text-zinc-500'">
+                        <i class="ph-fill ph-paper-plane-right text-lg"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div x-show="toastMessage" class="fixed bottom-[100px] left-1/2 -translate-x-1/2 bg-zinc-200 text-zinc-900 px-5 py-3 rounded-full shadow-2xl z-50 flex items-center toast-enter w-[max-content] max-w-[90%]" style="display: none;" x-transition.opacity>
+            <i class="ph-fill ph-check-circle text-green-600 text-xl mr-2.5 shrink-0"></i>
+            <span x-text="toastMessage" class="text-[13px] font-bold whitespace-nowrap"></span>
+        </div>
+
+        <div x-show="showLoadingModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-5" style="display: none;" x-transition.opacity>
+            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-[280px] p-8 flex flex-col items-center justify-center relative shadow-2xl" @click.away="loadingState === 'failed' ? showLoadingModal = false : null">
+                <div x-show="loadingState === 'loading'" class="flex flex-col items-center">
+                    <i class="ph ph-spinner animate-spin text-primary text-[42px] mb-4"></i>
+                    <p class="text-white text-[15px] font-bold tracking-wide">正在跳转发卡平台</p>
+                    <p class="text-[11px] text-zinc-500 mt-2 font-medium">安全连接中，请稍候...</p>
+                </div>
+                <div x-show="loadingState === 'failed'" class="flex flex-col items-center w-full" style="display: none;">
+                    <i class="ph-fill ph-warning-circle text-red-500 text-[48px] mb-3"></i>
+                    <p class="text-white text-[16px] font-bold mb-2">网络加载失败</p>
+                    <p class="text-[12px] text-zinc-400 text-center mb-6 leading-relaxed">无法连接到外部发卡平台。<br>请检查网络环境，或前往客服中心获取备用购买链接。</p>
+                    <button @click="showLoadingModal = false" class="w-full bg-zinc-800 text-white py-3 rounded-xl text-[14px] font-bold active:bg-zinc-700 transition-colors">知道了</button>
+                </div>
+            </div>
+        </div>
+
+        <div x-show="showKeyModal" class="fixed inset-0 z-50 flex items-end justify-center bg-black/80 backdrop-blur-sm" style="display: none;" x-transition.opacity>
+            <div class="bg-zinc-900 border-t border-zinc-800 rounded-t-3xl w-full max-w-[480px] overflow-hidden shadow-2xl flex flex-col relative pb-[env(safe-area-inset-bottom)]" @click.away="showKeyModal = false" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="translate-y-full" x-transition:enter-end="translate-y-0" x-transition:leave="transition ease-in duration-200" x-transition:leave-start="translate-y-0" x-transition:leave-end="translate-y-full">
+                <div class="flex justify-center pt-3 pb-1"><div class="w-12 h-1.5 bg-zinc-700/50 rounded-full"></div></div>
+                <div class="p-6 pt-3">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-[18px] font-bold text-white tracking-wide">创建新密钥</h3>
+                        <button @click="showKeyModal = false" class="text-zinc-400 bg-zinc-800/80 rounded-full p-1.5 active:scale-95"><i class="ph ph-x text-sm"></i></button>
+                    </div>
+                    <label class="block text-[13px] text-zinc-400 mb-2 font-medium">名称备注</label>
+                    <input type="text" x-model="newKeyName" placeholder="如：开发环境测试、客户端备用" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3.5 text-sm text-white focus:border-primary/50 outline-none transition-colors mb-5">
+                    <label class="block text-[13px] text-zinc-400 mb-2 font-medium">设置额度上限 (¥) <span class="text-[10px] text-zinc-600 font-normal ml-1">- 不填则无限制</span></label>
+                    <div class="relative mb-8">
+                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500 font-bold">¥</span>
+                        <input type="number" x-model="newKeyQuota" placeholder="0.00" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl py-3.5 pl-9 pr-4 text-sm text-white focus:border-primary/50 outline-none transition-colors font-mono">
+                    </div>
+                    <button @click="generateKey()" class="w-full bg-primary text-white py-3.5 rounded-[14px] text-[15px] font-bold active:bg-purple-500 active:scale-[0.98] transition-all shadow-lg shadow-primary/20">立即生成</button>
+                </div>
+            </div>
+        </div>
+    </div> 
+
+    <script>
+        function landingPageData() {
+            return {
+                scrolled: false,
+                
+                triggerAction() {
+                    if(navigator.vibrate) navigator.vibrate(50); // 震动反馈
+                    // 通过分发事件跳转到APP马甲页
+                    this.$dispatch('go-app'); 
+                }
+            }
+        }
+
+        function mobileAppData() {
+            return {
+                activeTab: 'home', 
+                balance: 154.20, 
+                
+                selectedProvider: '全部',
+                redeemCodeInput: '',
+                
+                showBillingDetails: false,
+                showDocsPage: false,
+                showLoadingModal: false,
+                loadingState: 'loading',
+                billingFilter: '全部',
+                
+                showKeyModal: false,
+                newKeyName: '',
+                newKeyQuota: '',
+                toastMessage: '',
+                
+                showChatModal: false,
+                currentChatModel: null,
+                chatMessages: [],
+                chatInput: '',
+                isChatting: false,
+
+                navItems: [
+                    { id: 'home', label: '模型广场', icon: 'ph ph-squares-four', iconFill: 'ph-fill ph-squares-four', headerTitle: 'Next API Hub' },
+                    { id: 'keys', label: '令牌管理', icon: 'ph ph-key', iconFill: 'ph-fill ph-key', headerTitle: '我的密钥' },
+                    { id: 'billing', label: '钱包充值', icon: 'ph ph-wallet', iconFill: 'ph-fill ph-wallet', headerTitle: '财务中心' },
+                    { id: 'profile', label: '我的', icon: 'ph ph-user', iconFill: 'ph-fill ph-user', headerTitle: '个人中心' }
+                ],
+
+                rawModels: [
+                    { id: 'Pro/Qwen/Qwen2.5-7B-Instruct', inPrice: 0.35, outPrice: 0.35 },
+                    { id: 'deepseek-ai/DeepSeek-R1-Distill-Qwen-14B', inPrice: 0.70, outPrice: 0.70 },
+                    { id: 'Qwen/Qwen2.5-14B-Instruct', inPrice: 0.70, outPrice: 0.70 },
+                    { id: 'deepseek-ai/DeepSeek-R1-Distill-Qwen-32B', inPrice: 1.26, outPrice: 1.26 },
+                    { id: 'Qwen/Qwen2.5-Coder-32B-Instruct', inPrice: 1.26, outPrice: 1.26 },
+                    { id: 'deepseek-ai/DeepSeek-V2.5', inPrice: 1.33, outPrice: 1.33 },
+                    { id: 'THUDM/GLM-4-32B-0414', inPrice: 1.89, outPrice: 1.89 },
+                    { id: 'deepseek-ai/DeepSeek-V3.2', inPrice: 2.00, outPrice: 3.00 },
+                    { id: 'zai-org/GLM-4.6V', inPrice: 1.00, outPrice: 3.00 },
+                    { id: 'Qwen/Qwen3-32B', inPrice: 1.00, outPrice: 4.00 },
+                    { id: 'Qwen/Qwen2.5-72B-Instruct', inPrice: 4.13, outPrice: 4.13 },
+                    { id: 'deepseek-ai/DeepSeek-V3', inPrice: 2.00, outPrice: 8.00 },
+                    { id: 'Pro/MiniMaxAI/MiniMax-M2.5', inPrice: 2.10, outPrice: 8.40 },
+                    { id: 'moonshotai/Kimi-K2-Instruct-0905', inPrice: 4.00, outPrice: 16.00 },
+                    { id: 'Pro/deepseek-ai/DeepSeek-R1', inPrice: 4.00, outPrice: 16.00 },
+                    { id: 'Pro/moonshotai/Kimi-K2.5', inPrice: 4.00, outPrice: 21.00, hitPrice: '0.70' },
+                    { id: 'Pro/zai-org/GLM-5.1', inPrice: 6.00, outPrice: 28.00 }
+                ],
+                
+                processedModels: [],
+
+                apiKeys: [ 
+                    { name: '移动端专用接口', value: 'sk-t8xR9fP2jK5hW1yA7bE3mN4vLq', quota: 50.0, used: 12.50, date: '2026-04-16', status: true }
+                ],
+
+                billingLogs: [
+                    { type: '充值', title: '卡密兑换', date: '2026-04-16 10:00:00', amount: '100.00', status: '兑换成功' },
+                    { type: '消费', title: 'Pro/deepseek-ai/DeepSeek-V3', date: '2026-04-15 22:15:30', amount: '0.542', status: '系统扣除', promptTokens: 1240, completionTokens: 420, keyName: '移动端专用' },
+                    { type: '消费', title: 'Qwen/Qwen3-32B', date: '2026-04-15 14:20:10', amount: '0.125', status: '系统扣除', promptTokens: 450, completionTokens: 85, keyName: '移动端专用' }
+                ],
+
+                trendData: [
+                    { date: '04-11', amount: 1.25 },
+                    { date: '04-12', amount: 3.40 },
+                    { date: '04-13', amount: 0.85 },
+                    { date: '04-14', amount: 4.10 },
+                    { date: '04-15', amount: 2.15 },
+                    { date: '04-16', amount: 5.80 },
+                    { date: '今日', amount: 1.45 }
+                ],
+
+                get maxTrendValue() {
+                    return Math.max(...this.trendData.map(d => d.amount)) || 1;
+                },
+
+                init() {
+                    this.processedModels = this.rawModels.map(model => {
+                        let provider = 'Other';
+                        let displayName = model.id.split('/').pop();
+                        
+                        if(model.id.toLowerCase().includes('qwen')) provider = 'Qwen';
+                        else if(model.id.toLowerCase().includes('deepseek')) provider = 'DeepSeek';
+                        else if(model.id.toLowerCase().includes('glm')) provider = 'GLM';
+                        else if(model.id.toLowerCase().includes('kimi') || model.id.toLowerCase().includes('moonshot')) provider = 'Kimi';
+                        else if(model.id.toLowerCase().includes('minimax')) provider = 'MiniMax';
+
+                        return {
+                            id: model.id,
+                            name: displayName,
+                            provider: provider,
+                            isPro: model.id.startsWith('Pro/'),
+                            context: model.id.includes('Kimi') ? '262K' : '128K',
+                            inPrice: model.inPrice,
+                            outPrice: model.outPrice,
+                            hitPrice: model.hitPrice ? (parseFloat(model.hitPrice) * 0.9).toFixed(2) : null
+                        };
+                    });
+                },
+
+                filteredModels() {
+                    return this.processedModels.filter(m => {
+                        const matchProvider = this.selectedProvider === '全部' || m.provider === this.selectedProvider;
+                        return matchProvider;
+                    });
+                },
+
+                filteredBillingLogs() {
+                    if(this.billingFilter === '全部') return this.billingLogs;
+                    return this.billingLogs.filter(log => log.type === this.billingFilter);
+                },
+
+                getProviderColor(provider) {
+                    const colors = { 'DeepSeek': 'bg-blue-600', 'Qwen': 'bg-indigo-600', 'GLM': 'bg-sky-600', 'Kimi': 'bg-emerald-600', 'MiniMax': 'bg-rose-500' };
+                    return colors[provider] || 'bg-zinc-600';
+                },
+
+                maskKey(fullKey) { return fullKey.substring(0, 12) + '...' + fullKey.substring(fullKey.length - 6); },
+                showToast(msg) { 
+                    if(navigator.vibrate) navigator.vibrate(50); 
+                    this.toastMessage = msg; 
+                    setTimeout(() => { this.toastMessage = ''; }, 2500); 
+                },
+                copyToClipboard(text) { navigator.clipboard.writeText(text).then(() => { this.showToast('已复制到剪贴板'); }); },
+                
+                generateKey() {
+                    let name = this.newKeyName.trim() || '未命名密钥';
+                    let quota = parseFloat(this.newKeyQuota) || -1;
+                    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+                    let randomStr = '';
+                    for (let i = 0; i < 32; i++) randomStr += chars.charAt(Math.floor(Math.random() * chars.length));
+                    
+                    this.apiKeys.unshift({ name: name, value: 'sk-' + randomStr, quota: quota, used: 0, date: new Date().toISOString().split('T')[0], status: true });
+                    this.newKeyName = ''; this.newKeyQuota = ''; this.showKeyModal = false;
+                    this.showToast('新密钥创建成功！');
+                },
+
+                redeemCode() {
+                    const code = this.redeemCodeInput.trim();
+                    if(!code) return;
+                    setTimeout(() => {
+                        let mockAmount = 50.00;
+                        this.balance += mockAmount;
+                        this.billingLogs.unshift({ type: '充值', title: '卡密兑换', date: new Date().toLocaleString(), amount: mockAmount.toFixed(2), status: '兑换成功' });
+                        this.redeemCodeInput = '';
+                        this.showToast(`兑换成功！已到账 ¥${mockAmount}`);
+                    }, 500);
+                },
+                
+                simulateExternalLink() {
+                    this.loadingState = 'loading';
+                    this.showLoadingModal = true;
+                    setTimeout(() => { this.loadingState = 'failed'; }, 2500);
+                },
+
+                openChatPlayground(model) {
+                    this.currentChatModel = model;
+                    this.chatMessages = [
+                        { role: 'assistant', content: `您好！我是 **${model.name}**。 \n\n当前的测试会模拟真实的 API 请求流程，这将会扣除少量的账户余额。请问有什么我可以帮您测试的？` }
+                    ];
+                    this.chatInput = '';
+                    this.showChatModal = true;
+                },
+
+                async sendMessage() {
+                    const text = this.chatInput.trim();
+                    if(!text || this.isChatting) return;
+                    
+                    if(navigator.vibrate) navigator.vibrate(20);
+                    this.chatMessages.push({ role: 'user', content: text });
+                    this.chatInput = '';
+                    this.isChatting = true;
+                    
+                    setTimeout(() => { const c = document.getElementById('chat-container'); c.scrollTop = c.scrollHeight; }, 50);
+
+                    await new Promise(r => setTimeout(r, 1000 + Math.random() * 1000));
+
+                    const mockCost = 0.0185;
+                    this.balance -= mockCost;
+                    
+                    this.billingLogs.unshift({ 
+                        type: '消费', 
+                        title: this.currentChatModel.id, 
+                        date: new Date().toLocaleString(), 
+                        amount: mockCost.toFixed(4), 
+                        status: '测试扣除',
+                        promptTokens: text.length * 2 + 50,
+                        completionTokens: 85,
+                        keyName: '在线测试台'
+                    });
+
+                    this.trendData[6].amount += mockCost;
+
+                    this.chatMessages.push({ 
+                        role: 'assistant', 
+                        content: `(这是一个模拟流式响应的测试回复) \n\n我已经收到了您的消息：*\n"${text}"*\n\n作为 ${this.currentChatModel.name}，本次测试调用已成功连通网关，消耗了模拟额度 **¥${mockCost.toFixed(4)}**。流水已同步至您的财务中心。` 
+                    });
+                    
+                    if(navigator.vibrate) navigator.vibrate([10, 30, 10]); 
+                    this.isChatting = false;
+                    setTimeout(() => { const c = document.getElementById('chat-container'); c.scrollTop = c.scrollHeight; }, 50);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
